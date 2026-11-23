@@ -12,12 +12,18 @@ import {
 // isContentfulPreviewFrame for why "am I in an iframe?" was not enough.
 const usePreviewApi = isContentfulPreviewFrame() && Boolean(PREVIEW_TOKEN);
 
+// withoutUnresolvableLinks: a published entry can link to one that is still a
+// draft (a news list published before its new post, a page before its new
+// section). By default the SDK keeps such a link as a bare { sys } stub with
+// no fields, which rendered as an empty news card linking to /news/undefined,
+// or an "Unsupported section type" box. Dropping the stub means the item just
+// isn't shown until it is published.
 const client = createClient({
   space: SPACE_ID,
   environment: ENVIRONMENT,
   accessToken: usePreviewApi ? PREVIEW_TOKEN : DELIVERY_TOKEN,
   ...(usePreviewApi ? { host: 'preview.contentful.com' } : {}),
-});
+}).withoutUnresolvableLinks;
 
 // Detect if the current URL is a news post route (/news/{slug})
 const getNewsPostSlug = () => {

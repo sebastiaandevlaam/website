@@ -354,6 +354,30 @@
     margin-bottom: 0.5rem;
 }
 
+/* Photos embedded in a post body. The .rich-text-image rules in sections.css
+   only reach Text with Image sections, so without these a body photo rendered
+   at its upload size — typically 2000px+ — and ran off the page. A post's
+   column is narrow enough that a full-width photo reads better than the
+   floated thumbnail those sections use. */
+.news-post-body .rich-text-image {
+    margin: 0.5rem 0 1.5rem;
+}
+
+.news-post-body .rich-text-image img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+    box-shadow: 0 4px 6px -1px var(--shadow-color), 0 2px 4px -2px var(--shadow-color);
+}
+
+.news-post-body .rich-text-image figcaption {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--pantry-gold-dark);
+    font-style: italic;
+}
+
 @media (min-width: 768px) {
     .news-post-title {
         font-size: 2.5rem;
