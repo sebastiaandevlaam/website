@@ -9,7 +9,7 @@ module.exports = ({ shot, step, steps, tip, warn, table }) => [
 <p>Open the campaign's spreadsheet. A new row appears within a minute of each payment. Sort or filter it like any sheet. Don't move or delete the generated columns; add your own to the right, such as "Checked in" or "Prize".</p>
 <p><b>Duck Drop: one row per duck.</b> Column C is the duck number, so on the day you can look up any number instantly.</p>
 ${shot('w14-sheet-ducks.jpg', 'Duck Drop sheet: Jane bought 2 ducks, Sam a 5-pack (numbers 103–107), Lee 1.')}
-<p><b>Tickets: one row per order.</b> The <i>People</i> column (H) counts family tickets as 4.</p>
+<p><b>Tickets: one row per order.</b> The <i>Order</i> column (G) shows how many people each family ticket is for, and <i>People</i> (H) adds everyone up.</p>
 ${shot('w15-sheet-tickets.jpg', 'Ticket sheet: one row per order, with the number of people.')}
 ${table(['To find out', 'In the sheet'], [
   ['Ducks sold so far', 'The highest number in column C, or <code>=COUNTA(C2:C)</code>'],
@@ -48,7 +48,7 @@ ${steps(
   step('1', 'Find the payment', `<p>Go to <b>dashboard.stripe.com → Payments</b> and search for the buyer's email address. The payment description includes the campaign name and order number, such as <i>Duck Drop 2027 — HPS-MVZLG280-1A2B</i>.</p>`),
   step('2', 'Refund it', `<p>Open the payment, click <b>Refund</b>, choose the full amount or part of it, pick a reason and confirm. The buyer gets the money back in 5–10 days. Stripe keeps its small processing fee.</p>`),
   step('3', 'Mark it in the sheet', `<p>Add a column on the right called <b>Refunded</b> and mark the buyer's row(s). Don't delete the rows: they are your record of what happened.</p>`),
-  step('4', 'Give the places back (only if the campaign has a limit)', `<p>The website still counts a refunded order as sold. To put the places back on sale, lower <b>Reserved Spots</b> by that many (a family ticket = 4). If Reserved Spots is already 0, raise <b>Total Capacity</b> instead. Refunded duck numbers are not reused.</p>`),
+  step('4', 'Give the places back (only if the campaign has a limit)', `<p>The website still counts a refunded order as sold. To put the places back on sale, lower <b>Reserved Spots</b> by that many people (a family ticket for 5 = 5; the sheet's People column shows the number). If Reserved Spots is already 0, raise <b>Total Capacity</b> instead. Refunded duck numbers are not reused.</p>`),
 )}
 <h3>Questions you may get</h3>
 ${table(['Buyer says…', 'What to do'], [
@@ -105,7 +105,7 @@ Your order number is {orderId}. Questions? Just reply to this email.</code></pre
 
 <h3>Dinner or gala tickets</h3>
 ${table(['Field', 'Value'], [
-  ['Items', '"Adult ticket" $40, Fair Market Value 25 · "Family ticket" $100, Units per Item 4, Fair Market Value 60'],
+  ['Items', '"Adult ticket" $40, Fair Market Value 25 · "Family ticket" $100, Ask Number of People Yes, Min People 3, Max People 6, Fair Market Value 60'],
   ['Name / Campaign ID', 'Spring Gala 2027 / <code>spring-gala-2027</code>'],
   ['Campaign Type', 'Tickets'],
   ['Total Capacity / Reserved Spots', '120 / 10'],

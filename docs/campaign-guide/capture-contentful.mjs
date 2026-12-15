@@ -42,6 +42,7 @@ const FIELD_SHOTS = [
   ['c03-item-name.jpg', ENTRY.item, ['Name']],
   ['c04-item-price.jpg', ENTRY.item, ['Price (USD)']],
   ['c05-item-units.jpg', ENTRY.item, ['Units per Item']],
+  ['c30-item-people.jpg', ENTRY.item, ['Ask Number of People']],
   ['c06-item-caps.jpg', ENTRY.item, ['Max per Order']],
   ['c07-item-fmv.jpg', ENTRY.item, ['Fair Market Value (USD)']],
   ['c08-campaign-name.jpg', ENTRY.campaign, ['Name']],

@@ -11,7 +11,7 @@ ${shot('w01-page.jpg', 'What visitors see: a campaign on the website.')}
 <h3>Two kinds of campaign</h3>
 ${table(['Type', 'Use it for', 'What is special'], [
   ['Numbered', 'Duck Drop and anything else where each item needs its own number', 'Every duck gets the next number (1, 2, 3 … or from a start number you choose). Buyers see their numbers right away and in their email. The sheet has one row per duck.'],
-  ['Tickets', 'Dinners, galas, events', 'A "family ticket" can count as 4 people toward the event\'s capacity. The sheet has one row per order, with the number of people.'],
+  ['Tickets', 'Dinners, galas, events', 'A ticket can cover several people: a fixed number (a couple ticket = 2), or as many as the buyer says (a family ticket for 3 to 6). The sheet has one row per order, with the number of people.'],
 ])}
 
 <h3>The four building blocks in Contentful</h3>
@@ -76,17 +76,28 @@ ${steps(
   step('3', 'Name', `<p>Type the name buyers will see, for example <b>Duck</b> or <b>Adult ticket</b>. It also appears on the payment page and in the sheet.</p>
     <p><b>Description</b> (optional) is a short line under the name, such as "Dinner and dessert included" or "Admits 2 adults and 2 children".</p>`, shot('c03-item-name.jpg', 'The Name field.')),
   step('4', 'Price', `<p>Enter the price in dollars, numbers only: <code>10</code>, <code>40</code>, <code>12.50</code>.</p>`, shot('c04-item-price.jpg', 'Price (USD).')),
-  step('5', 'Units per item (only for packs and family tickets)', `<p>How many ducks or people this item counts as. Leave empty for a normal item (it counts as 1).</p>
+  step('5', 'Units per item (only for packs and fixed-size tickets)', `<p>How many ducks or people this item counts as. Leave empty for a normal item (it counts as 1).</p>
     ${table(['Item', 'Units per Item', 'Result'], [
       ['Duck', '(empty)', '1 duck, 1 number'],
       ['5-pack of ducks', '5', '5 ducks with 5 consecutive numbers'],
-      ['Family ticket', '4', 'Counts as 4 people toward the event\'s capacity'],
-    ])}`, shot('c05-item-units.jpg', 'Units per Item.')),
-  step('6', 'Limits (optional)', `<p><b>Max per Order</b>: the most of this item one buyer can take, for example 10 tickets. <b>Total Available</b>: stock for this item alone, for example 8 sponsor tables. Leave both empty for no limit.</p>`, shot('c06-item-caps.jpg', 'Max per Order and Total Available.')),
-  step('7', 'Fair market value (tickets with a meal or gift)', `<p>If the buyer receives something of value, like dinner, enter its value per ticket here, for example <code>25</code> for a $40 dinner ticket. The confirmation email then includes the statement the IRS requires about how much of the payment is tax-deductible.</p>
+      ['Couple ticket', '2', 'Counts as 2 people toward the event\'s capacity'],
+    ])}
+    <p>For a family ticket whose size varies, skip this field and use the next step instead.</p>`, shot('c05-item-units.jpg', 'Units per Item.')),
+  step('6', 'Family tickets: let the buyer say how many people (optional)', `<p>Use this for a ticket with <b>one price but a varying number of people</b>, such as a family ticket for a family of 3 to 6.</p>
+    <ul>
+      <li>Set <b>Ask Number of People</b> to <b>Yes</b>.</li>
+      <li><b>Min People</b>: the smallest family allowed, for example <code>3</code>. Empty means 1.</li>
+      <li><b>Max People</b>: the largest family allowed, for example <code>6</code>. Empty means 10.</li>
+    </ul>
+    <p>Units per Item is then ignored. Mention the range in the <b>Description</b>, for example "For a family of 3 to 6".</p>`, shot('c30-item-people.jpg', 'Ask Number of People, Min People and Max People, at the bottom of the item.')),
+  step('7', 'Limits (optional)', `<p><b>Max per Order</b>: the most of this item one buyer can take, for example 10 tickets. <b>Total Available</b>: stock for this item alone, for example 8 sponsor tables. Leave both empty for no limit.</p>`, shot('c06-item-caps.jpg', 'Max per Order and Total Available.')),
+  step('8', 'Fair market value (tickets with a meal or gift)', `<p>If the buyer receives something of value, like dinner, enter its value per ticket here, for example <code>25</code> for a $40 dinner ticket. The confirmation email then includes the statement the IRS requires about how much of the payment is tax-deductible.</p>
     <p>Leave it empty for the Duck Drop.</p>`, shot('c07-item-fmv.jpg', 'Fair Market Value (USD).')),
-  step('8', 'Publish', `<p>Click the green <b>Publish</b> button on the right. Once an entry is published, that button reads <b>Change status</b>; after you edit a published entry it offers <b>Publish changes</b>, and your edits only reach the website after you click it. Repeat for each item.</p>`, shot('c27-publish.jpg', 'The status button on the right (here on an entry that is already published).')),
+  step('9', 'Publish', `<p>Click the green <b>Publish</b> button on the right. Once an entry is published, that button reads <b>Change status</b>; after you edit a published entry it offers <b>Publish changes</b>, and your edits only reach the website after you click it. Repeat for each item.</p>`, shot('c27-publish.jpg', 'The status button on the right (here on an entry that is already published).')),
 )}
+<h3>What buyers see with a family ticket</h3>
+<p>When a buyer adds a family ticket, a <b>number of people</b> menu appears under it, one for each family ticket in the order. They can only continue to payment once every menu has a choice. Each ticket then counts as that many people toward the event's capacity, and the number appears on the payment page, in the email and in the sheet, for example "2 × Family ticket (4 + 6 people)".</p>
+${shot('w16-family-size.jpg', 'Two family tickets: the first is for 5 people, the second still needs a choice.')}
 ${tip('<p>Not sure about the fair market value? Ask the treasurer. A common approach is the cost per person of the meal the venue charges.</p>')}
 `,
   },

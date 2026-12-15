@@ -18,7 +18,7 @@ ${steps(
   step('6', 'Items', `<p>Click <b>Add content → Add existing content</b> and pick the items you made in chapter 3. The order here is the order on the website; drag to rearrange.</p>`, shot('c12-items.jpg', 'Items, linked to the Campaign Items.')),
   step('7', 'Open and close dates (optional)', `<p><b>Open Date</b>: sales start at this moment. <b>Close Date</b>: sales stop and visitors see the Closed Message instead of the form. Leave both empty to sell straight away with no end date.</p>
     ${tip('<p>Check the time zone next to each time. It should show Eastern time: <b>UTC-04:00</b> in summer, <b>UTC-05:00</b> in winter. Choose it from the list if it shows something else.</p>')}`, shot('c13-dates.jpg', 'Open Date and Close Date.')),
-  step('8', 'Limits (optional)', `<p><b>Total Capacity</b>: how many ducks or people in total. For tickets this counts people, so a family ticket uses 4.</p>
+  step('8', 'Limits (optional)', `<p><b>Total Capacity</b>: how many ducks or people in total. For tickets this counts people, so a family ticket uses as many places as the people it covers.</p>
     <p><b>Reserved Spots</b>: places held back from the total for sponsors, volunteers or VIPs who don't buy online. You can change this at any time.</p>
     <p><b>Max Items per Order</b>: the most items one buyer can take in one order.</p>
     <p>Leave any of these empty for no limit. Example: a hall for 120 with 10 seats for sponsors → Total Capacity <code>120</code>, Reserved Spots <code>10</code>, so 110 are sold online.</p>`, shot('c14-capacity.jpg', 'Total Capacity.') + shot('c15-reserved.jpg', 'Reserved Spots.')),

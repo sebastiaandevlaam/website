@@ -182,7 +182,7 @@ await mark('.campaign-confirmation', 'w11-thank-you.jpg', { band: 700 });
 // ── 6. A ticket campaign (same page, ticket items swapped in) ───────────────
 const ticketItems = [
   { id: 'example-adult', name: 'Adult ticket', description: 'Dinner and dessert included', price: 40 },
-  { id: 'example-family', name: 'Family ticket', description: 'Admits 2 adults and 2 children', price: 100, unitsPerItem: 4 },
+  { id: 'example-family', name: 'Family ticket', description: 'For a family of 3 to 6', price: 100, askNumberOfPeople: true, minPeople: 3, maxPeople: 6 },
   { id: 'example-child', name: 'Child (under 12)', description: '', price: 15 },
 ];
 patchContent = json => {
@@ -203,6 +203,12 @@ mockFunctions = {
 await open();
 await page.evaluate(() => window.scrollTo(0, 0));
 await shoot(page, OUT + 'w12-tickets.jpg');
+
+// Two family tickets: one size already chosen, the other still asking.
+await page.click('[aria-label="One more Family ticket"]');
+await page.click('[aria-label="One more Family ticket"]');
+await page.select('#campaign-people-example-family-0', '5');
+await mark('.campaign-people', 'w16-family-size.jpg', { band: 560 });
 
 // ── 7. The buyer email and the sheet, rendered from the real code ───────────
 const ducks = normalizeCampaign({ fields: { campaignId: 'duck-drop-2027', name: 'Duck Drop 2027', campaignType: 'Numbered',
@@ -264,15 +270,15 @@ async function renderSheet(header, rows, file) {
 // Ticket sheet: one row per order.
 const gala = normalizeCampaign({ fields: { campaignId: 'gala', name: 'Spring Gala', campaignType: 'Tickets', items: [
   { sys: { id: 'a' }, fields: { name: 'Adult ticket', price: 40, fairMarketValue: 25 } },
-  { sys: { id: 'f' }, fields: { name: 'Family ticket', price: 100, unitsPerItem: 4, fairMarketValue: 60 } }] } });
-const ticket = (q, buyer, minutes) => {
-  const { order } = priceOrder(gala, q, true);
+  { sys: { id: 'f' }, fields: { name: 'Family ticket', price: 100, askNumberOfPeople: true, minPeople: 3, maxPeople: 6, fairMarketValue: 60 } }] } });
+const ticket = (q, buyer, minutes, people) => {
+  const { order } = priceOrder(gala, q, true, people);
   return { orderId: `HPS-MW01K${100 + minutes}-${(2000 + minutes).toString(16).toUpperCase()}`, campaign: { numbered: false }, buyer, order,
     amountPaidCents: order.totalCents, paidAt: Date.parse('2027-01-12T15:00:00Z') + minutes * 60000, stripeSessionId: `cs_live_Z9y8X7w6${minutes}` };
 };
 await renderSheet(TICKETS_HEADER, [
   ...buildCampaignRows(ticket({ a: 2 }, jane, 0), formatDateEastern),
-  ...buildCampaignRows(ticket({ f: 1, a: 1 }, { firstName: 'Sam', lastName: 'Rivera', email: 'sam.rivera@example.com', phone: '(508) 555-0177' }, 14), formatDateEastern),
+  ...buildCampaignRows(ticket({ f: 1, a: 1 }, { firstName: 'Sam', lastName: 'Rivera', email: 'sam.rivera@example.com', phone: '(508) 555-0177' }, 14, { f: [5] }), formatDateEastern),
 ], 'w15-sheet-tickets.jpg');
 
 await browser.close();
