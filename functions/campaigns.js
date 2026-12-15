@@ -22,6 +22,7 @@ const {
   CAMPAIGN_ID_PATTERN,
   CHECKOUT_LIFETIME_SECONDS,
   HOLD_GRACE_MS,
+  MAX_QUANTITY_PER_ITEM,
   normalizeCampaign,
   isOpen,
   priceOrder,
@@ -110,9 +111,18 @@ function sanitizeCheckout(body) {
       quantities[capString(id, 64)] = qty;
     }
   }
+  // Sizes for items that ask how many people each one covers. Only shape is
+  // bounded here; priceOrder checks every value against the item's range.
+  const people = {};
+  if (body.people && typeof body.people === 'object') {
+    for (const [id, sizes] of Object.entries(body.people).slice(0, 50)) {
+      if (Array.isArray(sizes)) people[capString(id, 64)] = sizes.slice(0, MAX_QUANTITY_PER_ITEM + 1);
+    }
+  }
   return {
     campaignId: capString(body.campaignId, 60),
     quantities,
+    people,
     coverFees: body.coverFees === true,
     returnUrl: capString(body.returnUrl, 500),
     buyer: {
@@ -154,7 +164,7 @@ exports.createCampaignCheckout = onRequest((req, res) => {
     if (!campaign) return res.status(404).json({ error: 'This campaign could not be found.' });
     if (!isOpen(campaign)) return res.status(400).json({ error: 'Sorry, sales for this are closed.' });
 
-    const priced = priceOrder(campaign, input.quantities, input.coverFees);
+    const priced = priceOrder(campaign, input.quantities, input.coverFees, input.people);
     if (priced.error) return res.status(400).json({ error: priced.error });
     const { order } = priced;
 
@@ -206,7 +216,12 @@ exports.createCampaignCheckout = onRequest((req, res) => {
     const lineItems = order.lines.map(l => ({
       price_data: {
         currency: 'usd',
-        product_data: { name: `${campaign.name} — ${l.name}` },
+        product_data: {
+          name: `${campaign.name} — ${l.name}`,
+          // Shown under the name on the Stripe page, so the buyer can check
+          // the sizes they picked before paying.
+          ...(l.people ? { description: `${l.people.join(' + ')} people` } : {}),
+        },
         unit_amount: l.unitPriceCents,
       },
       quantity: l.quantity,
@@ -444,7 +459,7 @@ exports.getCampaignOrder = onRequest((req, res) => {
         firstName: record.buyer.firstName,
         email: record.buyer.email,
         numbers: numberList(record.numbers),
-        lines: record.order.lines.map(l => ({ name: l.name, quantity: l.quantity })),
+        lines: record.order.lines.map(l => ({ name: l.name, quantity: l.quantity, people: l.people || null })),
         totalCents: record.amountPaidCents ?? record.order.totalCents,
       });
     } catch (err) {

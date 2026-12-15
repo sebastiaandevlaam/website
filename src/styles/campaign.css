@@ -19,6 +19,7 @@
 
 .campaign-item {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
@@ -174,6 +175,35 @@
     to { transform: rotate(360deg); }
 }
 
+/* "How many people?" under a family ticket: one dropdown per ticket bought,
+   on its own full-width line inside the item card. */
+.campaign-people {
+    flex-basis: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--pantry-beige);
+}
+
+.campaign-people-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+.campaign-people-label {
+    font-weight: 600;
+    color: var(--pantry-text);
+}
+
+.campaign-people-row .form-select {
+    width: auto;
+    min-width: 9rem;
+}
+
 /* Without motion, a still ring still reads as "in progress" next to the text. */
 @media (prefers-reduced-motion: reduce) {
     .campaign-spinner { animation: none; }
@@ -183,5 +213,9 @@
     .campaign-item {
         flex-direction: column;
         align-items: flex-start;
+    }
+
+    .campaign-people {
+        align-self: stretch;
     }
 }

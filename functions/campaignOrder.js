@@ -6,6 +6,11 @@
 // Capacity is counted in "units": a ticket item with unitsPerItem 4 (a family
 // ticket) uses four places, a duck uses one. For a numbered campaign every unit
 // also receives its own number.
+//
+// An item can instead ask the buyer for its size ("askNumberOfPeople"): one
+// family ticket, one price, but the buyer says per ticket how many people it
+// covers, between the item's minPeople and maxPeople. Each ticket then counts
+// as that many units, and unitsPerItem is ignored for it.
 
 // Prices and caps come from Contentful, never from the browser, so a crafted
 // request cannot change what it costs. This only bounds a malformed payload.
@@ -15,6 +20,11 @@ const MAX_QUANTITY_PER_ITEM = 500;
 // webhook arriving late for a session paid at the last second still finds it.
 const CHECKOUT_LIFETIME_SECONDS = 31 * 60;
 const HOLD_GRACE_MS = 5 * 60 * 1000;
+
+// Bounds for a buyer-chosen size: an empty maxPeople means up to 10, and no
+// item offers more than 50 (it is a dropdown on the form).
+const DEFAULT_MAX_PEOPLE = 10;
+const MAX_PEOPLE = 50;
 
 const CAMPAIGN_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,59}$/;
 
@@ -34,6 +44,15 @@ function optionalMoney(value) {
     : Math.round(n * 100);
 }
 
+// { min, max } when the item asks the buyer how many people each one covers,
+// otherwise null.
+function peopleRange(fields) {
+  if (fields.askNumberOfPeople !== true) return null;
+  const min = Math.min(MAX_PEOPLE, Math.max(1, optionalCount(fields.minPeople) || 1));
+  const max = Math.min(MAX_PEOPLE, Math.max(min, optionalCount(fields.maxPeople) || DEFAULT_MAX_PEOPLE));
+  return { min, max };
+}
+
 // Turns a Contentful `campaign` entry (with its items already resolved) into
 // the shape the rest of this file uses. Items without a usable price are
 // dropped rather than offered for free.
@@ -47,6 +66,7 @@ function normalizeCampaign(entry) {
       description: String(item.fields.description || '').trim(),
       priceCents: optionalMoney(item.fields.price),
       unitsPerItem: Math.max(1, optionalCount(item.fields.unitsPerItem) || 1),
+      people: peopleRange(item.fields),
       maxPerOrder: optionalCount(item.fields.maxPerOrder),
       totalCap: optionalCount(item.fields.totalCap),
       fairMarketValueCents: optionalMoney(item.fields.fairMarketValue),
@@ -91,9 +111,32 @@ function processingFeeCents(subtotalCents) {
   return gross - subtotalCents;
 }
 
-// `quantities` is { [itemId]: count } straight from the request. Returns
-// { order } or { error } with a message fit to show the buyer.
-function priceOrder(campaign, quantities, coverFees) {
+// The units one line uses: the chosen sizes added up, or quantity ×
+// unitsPerItem. Orders stored before sizes existed have no `units` on their
+// lines, hence the fallback.
+function lineUnits(line) {
+  if (Number.isInteger(line.units)) return line.units;
+  return line.quantity * (line.unitsPerItem || 1);
+}
+
+// Checks the sizes sent for one item that asks for them. Returns the list of
+// sizes, or { error }.
+function readPeople(item, quantity, raw) {
+  const { min, max } = item.people;
+  if (!Array.isArray(raw) || raw.length !== quantity || raw.some(v => v === '' || v === null)) {
+    return { error: `Please choose how many people each ${item.name} is for.` };
+  }
+  const sizes = raw.map(Number);
+  if (sizes.some(n => !Number.isInteger(n) || n < min || n > max)) {
+    return { error: `Each ${item.name} is for ${min} to ${max} people.` };
+  }
+  return { sizes };
+}
+
+// `quantities` is { [itemId]: count } straight from the request, and `people`
+// { [itemId]: [size, …] } for items that ask for a size, one entry per item
+// bought. Returns { order } or { error } with a message fit to show the buyer.
+function priceOrder(campaign, quantities, coverFees, people = {}) {
   if (!quantities || typeof quantities !== 'object') return { error: 'Please choose at least one item.' };
 
   const known = new Map(campaign.items.map(item => [item.id, item]));
@@ -110,12 +153,20 @@ function priceOrder(campaign, quantities, coverFees) {
     if (item.maxPerOrder !== null && quantity > item.maxPerOrder) {
       return { error: `You can buy up to ${item.maxPerOrder} × ${item.name} per order.` };
     }
+    let sizes = null;
+    if (item.people) {
+      const read = readPeople(item, quantity, people?.[itemId]);
+      if (read.error) return { error: read.error };
+      sizes = read.sizes;
+    }
     lines.push({
       itemId,
       name: item.name,
       quantity,
       unitPriceCents: item.priceCents,
       unitsPerItem: item.unitsPerItem,
+      people: sizes,
+      units: sizes ? sizes.reduce((sum, n) => sum + n, 0) : quantity * item.unitsPerItem,
       fairMarketValueCents: item.fairMarketValueCents,
     });
   }
@@ -141,7 +192,7 @@ function priceOrder(campaign, quantities, coverFees) {
     order: {
       lines,
       itemCount,
-      units: lines.reduce((sum, l) => sum + l.quantity * l.unitsPerItem, 0),
+      units: lines.reduce((sum, l) => sum + l.units, 0),
       subtotalCents,
       feeCents,
       totalCents: subtotalCents + feeCents,
@@ -179,7 +230,10 @@ function availability(campaign, state, now = Date.now()) {
     const held = holds.reduce((sum, [, h]) => sum + (h.items?.[item.id] || 0), 0);
     const sold = state?.soldItems?.[item.id] || 0;
     const byItemCap = item.totalCap === null ? null : Math.max(0, item.totalCap - sold - held);
-    const byTotal = remainingUnits === null ? null : Math.floor(remainingUnits / item.unitsPerItem);
+    // A ticket whose size the buyer picks is counted at its smallest size:
+    // whether a larger one still fits is checked when the hold is taken.
+    const unitsEach = item.people ? item.people.min : item.unitsPerItem;
+    const byTotal = remainingUnits === null ? null : Math.floor(remainingUnits / unitsEach);
     items[item.id] = byItemCap === null ? byTotal : byTotal === null ? byItemCap : Math.min(byItemCap, byTotal);
   }
 
@@ -276,8 +330,17 @@ function formatNumbers(numbers) {
   return `${list[0]}–${list[list.length - 1]}`;
 }
 
+// "2 × Family ticket (4 + 5 people)": the sizes go wherever the line is shown,
+// so check-in staff see them in the sheet and the buyer in the email.
+function lineLabel(line) {
+  const base = `${line.quantity} × ${line.name}`;
+  if (!Array.isArray(line.people) || line.people.length === 0) return base;
+  const total = line.people.reduce((sum, n) => sum + n, 0);
+  return `${base} (${line.people.join(' + ')} ${total === 1 ? 'person' : 'people'})`;
+}
+
 function orderSummaryText(order) {
-  return order.lines.map(l => `${l.quantity} × ${l.name}`).join(', ');
+  return order.lines.map(lineLabel).join(', ');
 }
 
 module.exports = {
@@ -285,10 +348,12 @@ module.exports = {
   CHECKOUT_LIFETIME_SECONDS,
   HOLD_GRACE_MS,
   MAX_QUANTITY_PER_ITEM,
+  MAX_PEOPLE,
   normalizeCampaign,
   isOpen,
   processingFeeCents,
   priceOrder,
+  lineUnits,
   availability,
   applyHold,
   releaseHold,
@@ -297,5 +362,6 @@ module.exports = {
   formatMoney,
   numberList,
   formatNumbers,
+  lineLabel,
   orderSummaryText,
 };

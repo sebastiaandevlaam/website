@@ -6,7 +6,7 @@
 // work the draw number by number. A ticket campaign writes one row per order,
 // because check-in works buyer by buyer.
 
-const { numberList, orderSummaryText } = require('./campaignOrder');
+const { numberList, orderSummaryText, lineUnits } = require('./campaignOrder');
 const { formatUsPhone } = require('./phone');
 
 const NUMBERED_HEADER = [
@@ -54,7 +54,7 @@ function buildCampaignRows(record, formatDate) {
   if (record.campaign.numbered) {
     // Expand the lines so each number knows which item it came from: two
     // singles and a 5-pack give numbers 1–2 as "Duck" and 3–7 as "5-pack".
-    const itemPerUnit = order.lines.flatMap(l => Array(l.quantity * l.unitsPerItem).fill(l.name));
+    const itemPerUnit = order.lines.flatMap(l => Array(lineUnits(l)).fill(l.name));
     const numbers = numberList(record.numbers);
     return numbers.map((number, i) => [
       date,

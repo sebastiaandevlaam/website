@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url);
 const {
     normalizeCampaign, isOpen, processingFeeCents, priceOrder,
     availability, applyHold, releaseHold, applySale, formatNumbers, makeOrderId,
+    lineUnits, lineLabel,
 } = require('./campaignOrder.js');
 const { NUMBERED_HEADER, TICKETS_HEADER, buildCampaignRows } = require('./campaignRow.js');
 const { renderCampaignEmail } = require('./campaignEmail.js');
@@ -286,5 +287,75 @@ describe('validateBuyer', () => {
         expect(validateBuyer({ ...ok, lastName: '' })).toMatch(/name/);
         expect(validateBuyer({ ...ok, email: 'nope' })).toMatch(/email/);
         expect(validateBuyer({ ...ok, phone: '555-0101' })).toMatch(/phone/);
+    });
+});
+
+// A family ticket with one price whose size the buyer chooses per ticket.
+describe('buyer-chosen number of people', () => {
+    const fair = normalizeCampaign({
+        fields: {
+            campaignId: 'fair-2027', name: 'Fair', campaignType: 'Tickets', totalCap: 20,
+            items: [
+                item('adult', { name: 'Adult', price: 15 }),
+                item('family', { name: 'Family ticket', price: 40, unitsPerItem: 4, askNumberOfPeople: true, minPeople: 3, maxPeople: 6 }),
+                item('open', { name: 'Open', price: 5, askNumberOfPeople: true }),
+                item('off', { name: 'Off', price: 5, askNumberOfPeople: false, minPeople: 3 }),
+            ],
+        },
+    });
+    const now = 1_000_000;
+
+    it('reads the range, with defaults, only when switched on', () => {
+        const byId = Object.fromEntries(fair.items.map(i => [i.id, i]));
+        expect(byId.family.people).toEqual({ min: 3, max: 6 });
+        expect(byId.open.people).toEqual({ min: 1, max: 10 });
+        expect(byId.off.people).toBeNull();
+        expect(byId.adult.people).toBeNull();
+        const odd = normalizeCampaign({ fields: { items: [item('x', { name: 'X', price: 1, askNumberOfPeople: true, minPeople: 8, maxPeople: 2 })] } });
+        expect(odd.items[0].people).toEqual({ min: 8, max: 8 });
+    });
+
+    it('counts each ticket at the size chosen, ignoring unitsPerItem', () => {
+        const { order } = priceOrder(fair, { adult: 1, family: 2 }, false, { family: [4, 6] });
+        expect(order.subtotalCents).toBe(1500 + 8000);
+        expect(order.units).toBe(1 + 10);
+        expect(order.lines.find(l => l.itemId === 'family')).toMatchObject({ people: [4, 6], units: 10 });
+        expect(order.lines.find(l => l.itemId === 'adult')).toMatchObject({ people: null, units: 1 });
+    });
+
+    it('requires a size for every ticket, within the range', () => {
+        expect(priceOrder(fair, { family: 2 }, false).error).toMatch(/how many people each Family ticket/);
+        expect(priceOrder(fair, { family: 2 }, false, { family: [4] }).error).toMatch(/how many people/);
+        expect(priceOrder(fair, { family: 1 }, false, { family: [''] }).error).toMatch(/how many people/);
+        expect(priceOrder(fair, { family: 1 }, false, { family: [2] }).error).toMatch(/3 to 6 people/);
+        expect(priceOrder(fair, { family: 1 }, false, { family: [7] }).error).toMatch(/3 to 6 people/);
+        expect(priceOrder(fair, { family: 1 }, false, { family: [4.5] }).error).toMatch(/3 to 6 people/);
+        expect(priceOrder(fair, { family: 1 }, false, { family: ['5'] }).order.units).toBe(5);
+    });
+
+    it('holds the chosen sizes against capacity', () => {
+        const { order } = priceOrder(fair, { family: 1 }, false, { family: [6] });
+        expect(applyHold(fair, { soldUnits: 15 }, 'A', order, now + 1, now).error).toMatch(/only 5 places/);
+        const held = applyHold(fair, { soldUnits: 14 }, 'A', order, now + 1, now);
+        expect(held.state.holds.A).toMatchObject({ units: 6, items: { family: 1 } });
+        // Tickets still offered are counted at their smallest size.
+        expect(availability(fair, { soldUnits: 14 }, now).items.family).toBe(2);
+        expect(applySale(fair, held.state, 'A', order).state.soldUnits).toBe(20);
+    });
+
+    it('shows the sizes in the sheet and the email', () => {
+        const r = record(fair, { adult: 1 });
+        r.order = priceOrder(fair, { family: 2 }, true, { family: [3, 5] }).order;
+        r.amountPaidCents = r.order.totalCents;
+        const rows = buildCampaignRows(r, formatDateEastern);
+        const col = (name) => TICKETS_HEADER.indexOf(name);
+        expect(rows[0][col('Order')]).toBe('2 × Family ticket (3 + 5 people)');
+        expect(rows[0][col('People')]).toBe(8);
+        expect(renderCampaignEmail(r).html).toContain('2 × Family ticket (3 + 5 people)');
+    });
+
+    it('still reads orders stored before sizes existed', () => {
+        expect(lineUnits({ quantity: 2, unitsPerItem: 5 })).toBe(10);
+        expect(lineLabel({ quantity: 1, name: 'Family', people: [1] })).toBe('1 × Family (1 person)');
     });
 });

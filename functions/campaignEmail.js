@@ -12,7 +12,7 @@
 
 const { Marked } = require('marked');
 const { escapeHtml, escapeSubject } = require('./email');
-const { formatMoney, formatNumbers } = require('./campaignOrder');
+const { formatMoney, formatNumbers, lineLabel } = require('./campaignOrder');
 
 const DEFAULT_SUBJECT = 'Your order for {campaignName}';
 
@@ -50,7 +50,7 @@ function orderSummaryTable(order) {
   const cell = 'padding:6px 16px 6px 0;border-bottom:1px solid #eee';
   const rows = order.lines.map(l => `
     <tr>
-      <td style="${cell}">${l.quantity} × ${escapeHtml(l.name)}</td>
+      <td style="${cell}">${escapeHtml(lineLabel(l))}</td>
       <td style="${cell};text-align:right">${formatMoney(l.quantity * l.unitPriceCents)}</td>
     </tr>`);
   if (order.feeCents > 0) {

@@ -23,6 +23,25 @@ const optionalCount = (value) => {
         : Math.floor(n);
 };
 
+// { min, max } for an item that asks the buyer how many people each one
+// covers, else null. Same defaults as peopleRange in functions/campaignOrder.js.
+const DEFAULT_MAX_PEOPLE = 10;
+const MAX_PEOPLE = 50;
+const peopleRange = (fields) => {
+    if (fields.askNumberOfPeople !== true) return null;
+    const min = Math.min(MAX_PEOPLE, Math.max(1, optionalCount(fields.minPeople) || 1));
+    const max = Math.min(MAX_PEOPLE, Math.max(min, optionalCount(fields.maxPeople) || DEFAULT_MAX_PEOPLE));
+    return { min, max };
+};
+
+// "2 × Family ticket (4 + 5 people)", as the server's lineLabel writes it.
+export function lineLabel(line) {
+    const base = `${line.quantity} × ${line.name}`;
+    if (!Array.isArray(line.people) || line.people.length === 0) return base;
+    const total = line.people.reduce((sum, n) => sum + n, 0);
+    return `${base} (${line.people.join(' + ')} ${total === 1 ? 'person' : 'people'})`;
+}
+
 // The sellable items of a Contentful `campaign` entry, matching what the
 // server's normalizeCampaign will accept.
 export function campaignItems(campaignFields) {
@@ -35,6 +54,7 @@ export function campaignItems(campaignFields) {
             priceCents: Math.round(Number(item.fields.price) * 100),
             unitsPerItem: Math.max(1, Math.floor(Number(item.fields.unitsPerItem) || 1)),
             maxPerOrder: optionalCount(item.fields.maxPerOrder),
+            people: peopleRange(item.fields),
         }));
 }
 

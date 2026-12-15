@@ -250,11 +250,24 @@ people, a duck 5-pack = 5 ducks) counts toward `totalCap`, and in a numbered
 campaign each unit gets its own consecutive number, starting at `startNumber`
 (default 1).
 
+**Buyer-chosen size.** An item with `askNumberOfPeople` on (a family ticket:
+one price, 3–6 people) ignores `unitsPerItem`. The form shows a required
+"number of people" dropdown per ticket bought (`minPeople`–`maxPeople`), the
+browser sends `people: { [itemId]: [4, 6] }` beside `quantities`, and
+`priceOrder` rejects a missing or out-of-range size. Each ticket then counts as
+its chosen size; the line keeps `people` and `units`, and `lineLabel` shows
+them everywhere ("2 × Family ticket (4 + 6 people)": Stripe, sheet, email,
+thank-you page). Availability counts such a ticket at `minPeople`; the hold
+checks the real total. `peopleRange` and `lineLabel` have browser twins in
+`src/utils/campaign.js`, tested against the server's.
+
 **Contentful setup required:**
 
 - `campaignItem`: `name` (Short text), `description` (Short text, optional),
   `price` (Number, USD — an item with no price is never offered),
-  `unitsPerItem` (Integer, optional, default 1), `maxPerOrder` (Integer,
+  `unitsPerItem` (Integer, optional, default 1), `askNumberOfPeople`
+  (Boolean, optional), `minPeople` / `maxPeople` (Integer, optional — default
+  1 / 10, capped at 50), `maxPerOrder` (Integer,
   optional), `totalCap` (Integer, optional — this item's own stock),
   `fairMarketValue` (Number, optional — per item; when set, the email adds the
   IRS quid-pro-quo statement).

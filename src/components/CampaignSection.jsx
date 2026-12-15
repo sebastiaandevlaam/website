@@ -5,7 +5,7 @@ import { useFunctionSubmit } from '@/hooks/useFunctionSubmit';
 import { backgroundClass, isWithinWindow, sectionId } from '@/utils/contentful';
 import { trimMarkdown } from '@/utils/markdown';
 import { isValidUsPhone, formatUsPhone } from '@/utils/phone';
-import { campaignItems, processingFeeCents, formatMoney, fetchAvailability, fetchOrder, cancelCheckout } from '@/utils/campaign';
+import { campaignItems, lineLabel, processingFeeCents, formatMoney, fetchAvailability, fetchOrder, cancelCheckout } from '@/utils/campaign';
 import HoneypotField from './form/HoneypotField';
 import SuccessCard from './form/SuccessCard';
 
@@ -94,7 +94,7 @@ const CampaignSuccess = ({ sessionId, campaign, inspectorProps }) => {
                     <p>
                         Order <strong>{order.orderId}</strong>
                         {' · '}
-                        {order.lines.map(l => `${l.quantity} × ${l.name}`).join(', ')}
+                        {order.lines.map(lineLabel).join(', ')}
                         {' · '}
                         {formatMoney(order.totalCents)}
                     </p>
@@ -135,6 +135,9 @@ const CampaignSection = ({
     const cancelledOrderId = params.get('order') === 'cancelled' ? params.get('ref') : null;
 
     const [quantities, setQuantities] = useState({});
+    // { [itemId]: [size, …] } for items that ask how many people each ticket
+    // is for: one entry per ticket, '' until the buyer picks.
+    const [people, setPeople] = useState({});
     const [buyer, setBuyer] = useState(EMPTY_BUYER);
     const [coverFees, setCoverFees] = useState(true);
     const [stock, setStock] = useState(null);
@@ -167,7 +170,24 @@ const CampaignSection = ({
     const setQuantity = (item, value) => {
         const n = Math.max(0, Math.min(maxFor(item), Math.floor(Number(value) || 0)));
         setQuantities(prev => ({ ...prev, [item.id]: n }));
+        // Keep a size per ticket; sizes already chosen survive a change in
+        // quantity, as children's details do on the Mitten form.
+        if (item.people) {
+            setPeople(prev => {
+                const list = (prev[item.id] || []).slice(0, n);
+                while (list.length < n) list.push('');
+                return { ...prev, [item.id]: list };
+            });
+        }
     };
+
+    const setSize = (item, index, value) => setPeople(prev => {
+        const list = [...(prev[item.id] || [])];
+        list[index] = value === '' ? '' : Number(value);
+        return { ...prev, [item.id]: list };
+    });
+
+    const peopleFor = (item) => (people[item.id] || []).slice(0, quantities[item.id] || 0);
 
     const lines = items.filter(item => quantities[item.id] > 0);
     const itemCount = lines.reduce((sum, item) => sum + quantities[item.id], 0);
@@ -180,10 +200,20 @@ const CampaignSection = ({
 
     const setField = (field, value) => setBuyer(prev => ({ ...prev, [field]: value }));
 
+    // Places this order uses, as the server will count them.
+    const units = lines.reduce((sum, item) => sum + (item.people
+        ? peopleFor(item).reduce((s, n) => s + (Number(n) || 0), 0)
+        : quantities[item.id] * item.unitsPerItem), 0);
+
     const validate = () => {
         if (itemCount === 0) return 'Please choose at least one item.';
         if (campaign.maxPerOrder && itemCount > campaign.maxPerOrder)
             return `You can buy up to ${campaign.maxPerOrder} per order.`;
+        const unsized = lines.find(item => item.people && peopleFor(item).some(n => n === ''));
+        if (unsized) return `Please choose how many people each ${unsized.name} is for.`;
+        const left = stock?.remainingUnits ?? null;
+        if (left !== null && units > left)
+            return `Sorry, only ${left} ${left === 1 ? 'place is' : 'places are'} left.`;
         if (!buyer.firstName.trim() || !buyer.lastName.trim()) return 'Please enter your first and last name.';
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer.email.trim())) return 'Please enter a valid email address.';
         if (!isValidUsPhone(buyer.phone)) return 'Please enter a valid US phone number, e.g. (508) 555-0101.';
@@ -198,6 +228,7 @@ const CampaignSection = ({
         const { ok, data } = await submit({
             campaignId,
             quantities: Object.fromEntries(lines.map(item => [item.id, quantities[item.id]])),
+            people: Object.fromEntries(lines.filter(item => item.people).map(item => [item.id, peopleFor(item)])),
             coverFees: coverFeesEnabled && coverFees,
             returnUrl: window.location.origin + window.location.pathname,
             ...buyer,
@@ -288,6 +319,29 @@ const CampaignSection = ({
                                                 disabled={qty >= max}
                                                 onClick={() => setQuantity(item, qty + 1)}>+</button>
                                         </div>
+                                        {item.people && qty > 0 && (
+                                            <div className="campaign-people">
+                                                {Array.from({ length: qty }, (_, i) => {
+                                                    const selectId = `campaign-people-${item.id}-${i}`;
+                                                    const sizes = [];
+                                                    for (let n = item.people.min; n <= item.people.max; n += 1) sizes.push(n);
+                                                    return (
+                                                        <div key={i} className="campaign-people-row">
+                                                            <label className="campaign-people-label" htmlFor={selectId}>
+                                                                {qty === 1 ? 'Number of people' : `${item.name} ${i + 1}: number of people`}
+                                                                {' '}<span className="form-required">(required)</span>
+                                                            </label>
+                                                            <select id={selectId} className="form-select"
+                                                                value={people[item.id]?.[i] ?? ''}
+                                                                onChange={e => setSize(item, i, e.target.value)}>
+                                                                <option value="">Choose…</option>
+                                                                {sizes.map(n => <option key={n} value={n}>{n} {n === 1 ? 'person' : 'people'}</option>)}
+                                                            </select>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
                                     </li>
                                 );
                             })}
