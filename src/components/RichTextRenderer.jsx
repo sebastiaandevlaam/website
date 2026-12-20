@@ -29,6 +29,42 @@ const renderInline = (node, index) => {
     return null;
 };
 
+// A table cell holds paragraphs. One paragraph (the usual case) is rendered
+// straight into the cell, so cells don't pick up paragraph margins; several
+// keep their <p>s so the breaks survive.
+const renderCell = (cell) => {
+    const paragraphs = (cell.content || []).filter((p) => p.nodeType === 'paragraph');
+    if (paragraphs.length === 1) return paragraphs[0].content?.map(renderInline);
+    return paragraphs.map((p, i) => <p key={i}>{p.content?.map(renderInline)}</p>);
+};
+
+// Contentful marks a header row by making its cells table-header-cell (the
+// editor's "Enable table header" toggle). That row becomes <thead> so screen
+// readers announce the column names with every cell.
+const renderTable = (node, index) => {
+    const rows = (node.content || []).filter((r) => r.nodeType === 'table-row');
+    if (rows.length === 0) return null;
+    const isHeaderRow = (row) => row.content?.length > 0 && row.content.every((c) => c.nodeType === 'table-header-cell');
+    const head = isHeaderRow(rows[0]) ? rows[0] : null;
+    const bodyRows = head ? rows.slice(1) : rows;
+    const renderRow = (row, r) => (
+        <tr key={r}>
+            {row.content?.map((cell, c) => cell.nodeType === 'table-header-cell'
+                ? <th key={c} scope={row === head ? 'col' : 'row'}>{renderCell(cell)}</th>
+                : <td key={c}>{renderCell(cell)}</td>)}
+        </tr>
+    );
+    // The wrapper scrolls sideways on a phone instead of widening the page.
+    return (
+        <div key={index} className="rich-text-table">
+            <table>
+                {head && <thead>{renderRow(head, 0)}</thead>}
+                <tbody>{bodyRows.map((row, r) => renderRow(row, r))}</tbody>
+            </table>
+        </div>
+    );
+};
+
 const HEADING_LEVELS = { 'heading-2': 2, 'heading-3': 3, 'heading-4': 4, 'heading-5': 5, 'heading-6': 6 };
 
 // A rich-text body sits beneath the heading that introduces it, so its own
@@ -69,6 +105,9 @@ const RichTextRenderer = ({ body, baseLevel = 2 }) => {
         }
         if (node.nodeType === 'ordered-list') {
             return <ol key={index}>{node.content?.map((item, i) => <li key={i}>{item.content?.map((p) => p.content?.map(renderInline))}</li>)}</ol>;
+        }
+        if (node.nodeType === 'table') {
+            return renderTable(node, index);
         }
         if (node.nodeType === 'embedded-asset-block') {
             const file = node.data?.target?.fields?.file;
