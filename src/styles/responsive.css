@@ -46,13 +46,12 @@
     }
 
     section {
-        padding-top: 6rem;
-        padding-bottom: 6rem;
+        --section-pad: 3.5rem;
     }
 
     .hero-section {
-        padding-top: 8rem;
-        padding-bottom: 8rem;
+        padding-top: 6.5rem;
+        padding-bottom: 6.5rem;
     }
 
 

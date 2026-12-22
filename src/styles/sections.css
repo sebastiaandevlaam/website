@@ -1,9 +1,23 @@
 /* Shared section padding, TextWithImage, rich text, icon grid, cards, contact */
 
-/* General Section Padding */
+/* General Section Padding
+   One variable sets the space above and below every section, so phones,
+   wider screens (responsive.css) and the same-background rule below stay in
+   step. */
 section {
-    padding-top: 3rem;
-    padding-bottom: 3rem;
+    --section-pad: 2.25rem;
+    padding-top: var(--section-pad);
+    padding-bottom: var(--section-pad);
+}
+
+/* Two sections in a row with the same background have no colour change to
+   separate them, so their full paddings stack into one oversized gap. Halve
+   the second one's top. Sections are direct siblings in <main> (the error
+   boundary renders no element), which is what makes `+` work. */
+section.bg-default + section.bg-default,
+section.bg-beige + section.bg-beige,
+section.bg-gray + section.bg-gray {
+    padding-top: calc(var(--section-pad) / 2);
 }
 
 section.bg-beige {
@@ -27,7 +41,7 @@ section.bg-default {
     flex-direction: column;
     /* Mobile first */
     align-items: center;
-    gap: 3rem;
+    gap: 2rem;
 
 }
 
@@ -211,7 +225,7 @@ section.bg-default {
 
 .icon-grid-section .lead-paragraph {
     max-width: 48rem;
-    margin: 0 auto 2.5rem auto;
+    margin: 0 auto 1.75rem auto;
     font-size: 1.125rem;
 }
 
@@ -234,7 +248,7 @@ section.bg-default {
 }
 
 .icon-grid-section .bottom-button {
-    margin-top: 2.5rem;
+    margin-top: 1.75rem;
 }
 
 /* Card Component */
@@ -304,7 +318,7 @@ section.bg-default {
 
 .contact-section .lead-paragraph {
     max-width: 40rem;
-    margin: 0 auto 2rem auto;
+    margin: 0 auto 1.5rem auto;
     font-size: 1.125rem;
 }
 
