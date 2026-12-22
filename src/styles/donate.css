@@ -80,11 +80,17 @@
     padding: 0;
 }
 
+/* The section's own padding (sections.css) gives the space above and below;
+   the wrapper adds only side padding, or the two stack into a gap twice the
+   size of every other section's. */
+.donate-section {
+    background-color: var(--pantry-bg);
+}
+
 .donate-form-wrapper {
     display: flex;
     justify-content: center;
-    padding: 3rem 1.5rem 4rem;
-    background-color: var(--pantry-bg);
+    padding: 0 1.5rem;
 }
 
 .donate-card {
